@@ -8,102 +8,73 @@
 ![Linux](https://img.shields.io/badge/platform-linux-blue?style=flat-square&logo=linux)
 ![Visitors](https://komarev.com/ghpvc/?username=hello2himel&repo=linux-audio-fix&color=blue&style=flat-square)
 
-AudioFix repairs silent, muted or cut-off sound on Realtek audio chips. It walks you through the fix in a small keyboard-driven menu (arrow keys and Enter). There are two ways to use it: the guided script, or the manual steps below.
+A script for Realtek chips that play no sound on Linux, even though nothing is muted. Typical cases: the speakers stay silent after you unplug headphones, or the front jack is dead while the rear jack works.
 
-## 1. Guided Script
+You can run the script or follow the manual steps further down.
+
+## Run the script
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/hello2himel/linux-audio-fix/main/AudioFix.sh | bash
 ```
 
-Or download it and run `./AudioFix.sh`. Nothing changes until you confirm on the review screen. The script:
+You can also download it and run `./AudioFix.sh`. It opens a menu you use with the arrow keys and Enter. Nothing changes until you confirm on the review screen.
 
-1. Checks your system and detects the Realtek chip (it installs `alsa-utils` / `alsa-tools` only if they are missing).
+What it does:
+
+1. Detects your Realtek chip. It installs `alsa-utils` and `alsa-tools` only if they are missing.
 2. Saves a backup of your sound settings.
-3. Unmutes the outputs and, unless you choose otherwise, turns off Auto-Mute.
+3. Unmutes the outputs and turns off Auto-Mute. On a laptop it asks first, because with Auto-Mute off the speakers keep playing when headphones are plugged in.
 4. Sends the four Realtek start-up commands with `hda-verb`.
-5. Optionally keeps the fix after restart: a small systemd service re-sends the commands at every boot and after wake-up. This needs systemd.
-6. Checks the result and offers **Restart now / Restart later**. The fix is already active before you restart; restarting only confirms it survives boot.
+5. Optionally installs a systemd service that sends the commands again at every boot and after wake-up. Without it the fix is lost on restart.
+6. Checks the result and offers to restart. The fix is already active at that point, so restarting is optional.
 
-If the commands are rejected by the chip, the script says so, exits with code 6 and does not make anything permanent.
+If the chip rejects the commands, the script says so, exits with code 6 and installs nothing.
 
-### Useful options
-
-| Option | What it does |
+| Option | Effect |
 | --- | --- |
-| `--dry-run` | Show what would change, change nothing |
+| `--dry-run` | Show what would change and change nothing |
 | `--yes` | No menus: accept the terms and apply the recommended fix |
-| `--keep-automute` | Leave Auto-Mute as it is (useful on laptops) |
+| `--keep-automute` | Leave Auto-Mute as it is |
 | `--no-persist` | Apply for this session only |
 | `--restore` | Put back the newest saved sound settings |
-| `--uninstall` | Remove the permanent fix and put back saved settings |
+| `--uninstall` | Remove the boot service and put back saved settings |
 | `--list-chips` | Show detected chips and exit |
 
-Run `./AudioFix.sh --help` for the full list. With `curl | bash`, pass options as `... | bash -s -- --dry-run`.
+`./AudioFix.sh --help` lists the rest. Through `curl`, pass options after `bash -s --`, for example `... | bash -s -- --dry-run`.
 
-### Notes
+Limits:
 
-- A chip that is not on the tested list is stopped before anything is changed. `--chip ALCxxx --force` overrides this.
-- USB audio (for example ALC4080) and Intel SOF audio need different fixes, so the chip commands are skipped for them.
-- AudioFix is carefully tested but comes with no warranty. Use it at your own risk.
+- A chip that is not on the tested list is stopped before anything changes. `--chip ALCxxx --force` overrides that.
+- USB audio (such as ALC4080) and Intel SOF audio need other fixes, so the chip commands are skipped for them.
+- The script comes with no warranty. Use it at your own risk.
 
----
+## Manual method
 
-## 2. Manual Method
+1. Update your motherboard BIOS. Your manufacturer's site has the instructions.
 
-If the guided script does not resolve your issue, you can follow the manual process below to fix your Realtek audio drivers.
-
-### Step-by-Step:
-
-1. **Update Your Motherboard BIOS:**
-   Ensure that your motherboard BIOS is updated to the latest version. Check your motherboard manufacturer's website for the latest BIOS update instructions.
-
-2. **Install alsa-utils (if not already installed):**
-   Open your terminal and type the following command to install `alsa-utils`. For Arch-based systems, use:
+2. Install `alsa-utils` if it is missing. On Arch:
    ```bash
    sudo pacman -S alsa-utils
    ```
+   Ubuntu and Fedora usually have it already.
 
-   For other distributions like Ubuntu/Fedora, `alsa-utils` might already be installed.
+3. Run `alsamixer`. If the command is not found, `alsa-utils` is not installed.
 
-3. **Launch alsamixer:**
-   In your terminal, type `alsamixer` and press Enter. If the terminal doesn't detect the command, ensure that `alsa-utils` is installed.
+4. Press `F6` to open the sound card list and select your Realtek card with the arrow keys and Enter. Its chip name (ALC897, ALC1220 and so on) appears in the menu. If the card is not a Realtek chip, pick another one.
 
-4. **Select the Realtek Sound Card:**
-   - After launching `alsamixer` in your terminal, press `F6` to open the **"Select Sound Card"** menu.
-   - You will see a list of available sound cards. The names may appear generic, such as **"HD-Audio Generic"** or similar, depending on your system's configuration.
-   - Use the **arrow keys** to navigate through the list of sound cards. Once you highlight a card, press **Enter** to select it.
-   - After selecting a card, if it's a Realtek chip, you'll see its details in the new menu (such as **ALC897**, **ALC1220**, etc.). This confirms that you have selected the correct Realtek sound card.
-
-   If the selected card is not a Realtek chip, you may need to check the system's audio hardware to ensure the correct card is selected.
-
-   **Here’s a tutorial showing how to disable Auto-Mute:**
+5. Find the Auto-Mute control on the right side and switch it to Disabled with the up and down arrows. Press `Esc` to leave `alsamixer`.
 
    ![Disable Auto-Mute](res/disableAutomute.gif)
 
-5. **Disable Auto-Mute:**
-   Using the arrow keys, navigate to the **Auto-Mute** option on the right side and disable it by pressing the `UP/DOWN` arrow keys. Press `ESC` to exit `alsamixer`.
-
-6. **Install hda-verb (if not already installed):**
-   You need to install `hda-verb` to run specific commands. Install it using the following commands:
-
-   For **Debian/Ubuntu/Raspbian/Kali Linux**:
+6. Install `hda-verb`, which is part of `alsa-tools`:
    ```bash
-   sudo apt-get install alsa-tools
+   sudo apt-get install alsa-tools   # Debian, Ubuntu, Raspbian, Kali
+   sudo pacman -S alsa-tools         # Arch
+   sudo dnf install alsa-tools       # Fedora
    ```
 
-   For **Arch Linux**:
-   ```bash
-   sudo pacman -S alsa-tools
-   ```
-
-   For **Fedora**:
-   ```bash
-   sudo dnf install alsa-tools
-   ```
-
-7. **Run the following `hda-verb` commands:**
-   These commands modify audio configurations:
+7. Send the start-up commands. `hwC0D0` is card 0, codec 0. Use your own numbers if they differ.
    ```bash
    sudo hda-verb /dev/snd/hwC0D0 0x20 0x500 0x1b
    sudo hda-verb /dev/snd/hwC0D0 0x20 0x477 0x4a4b
@@ -111,70 +82,21 @@ If the guided script does not resolve your issue, you can follow the manual proc
    sudo hda-verb /dev/snd/hwC0D0 0x20 0x477 0x74
    ```
 
-8. **Keep it after restart:**
-   The `hda-verb` commands are lost on restart. Re-run them at boot (for example with a systemd service), or use the guided script above, which sets that up for you.
-
----
-
-## Tools Used
-
-### 1. **Git**
-   Git is used to clone the repository onto your system. This allows you to download the necessary scripts and files directly from the source repository.
-
-   **Command:**
-   ```bash
-   git clone https://github.com/hello2himel/linux-audio-fix.git
-   ```
-
-### 2. **chmod**
-   The `chmod` command is used to change the permissions of the `AudioFix.sh` script, allowing it to be executed.
-
-   **Command:**
-   ```bash
-   chmod +x AudioFix.sh
-   ```
-
-### 3. **alsamixer**
-   `alsamixer` is a terminal-based utility to control the volume and settings of your sound card on Linux. We use it to disable the auto-mute function, which is known to cause audio issues with some Realtek sound chips.
-
-   **Command:**
-   ```bash
-   alsamixer
-   ```
-
-### 4. **hda-verb**
-   `hda-verb` is a tool used to send specific commands to the audio hardware via the `hda` driver. It helps in fine-tuning the audio driver settings, which can help resolve issues like no sound or mic problems.
-
-   **Commands:**
-   ```bash
-   sudo hda-verb /dev/snd/hwC0D0 0x20 0x500 0x1b
-   sudo hda-verb /dev/snd/hwC0D0 0x20 0x477 0x4a4b
-   sudo hda-verb /dev/snd/hwC0D0 0x20 0x500 0xf
-   sudo hda-verb /dev/snd/hwC0D0 0x20 0x477 0x74
-   ```
-
----
+8. These commands are lost on restart. Run them again at boot (a systemd service works), or use the script, which sets that up.
 
 ## FAQ
 
-### 1. **Why should I update my motherboard BIOS?**
-   Updating your motherboard BIOS can fix compatibility issues with various hardware, including sound cards. A new BIOS version may have improvements or fixes related to your Realtek sound card.
+**Why update the BIOS?**
+A newer BIOS can fix hardware compatibility problems, including ones with onboard sound.
 
-### 2. **What if `alsamixer` does not detect my sound card?**
-   If `alsamixer` doesn't detect your sound card, ensure that `alsa-utils` is properly installed. You can try reinstalling it.
-### 3. **What if the guided script does not work?**
-   If the guided script does not fix the issue, try following the manual method. The manual method involves more direct control over your system's audio settings, including disabling auto-mute and running `hda-verb` commands.
+**`alsamixer` does not show my sound card.**
+Check that `alsa-utils` is installed and that onboard audio is enabled in the BIOS.
 
-### 4. **Do I need to run `hda-verb` commands every time I reboot?**
-   Yes, if you run them by hand: they are volatile and reset on restart. The guided script installs a small systemd service that re-sends them at every boot and after wake-up, so you do not have to.
+**The script did not fix it.**
+Try the manual method. If the script printed an error, the log path is on its last screen. Include that log when you open an issue.
 
-### 5. **Can I use this fix on any Linux distribution?**
-   On most distributions that use ALSA (Ubuntu, Fedora, Arch and others). The script installs missing tools on Arch, Debian/Ubuntu, Fedora, openSUSE, Gentoo, Alpine and Void. On SteamOS, Fedora Atomic and NixOS it explains what to install first, because their system is read-only or declarative.
+**Do I have to run the commands after every restart?**
+By hand, yes. The script's boot service does it for you.
 
----
-
-## Conclusion
-
-If the guided script doesn't work for you, follow the manual steps to resolve the issue. By disabling auto-mute and running `hda-verb` commands, you should be able to fix the Realtek audio driver issue on Linux.
-
----
+**Which distributions work?**
+Most that use ALSA. The script installs missing tools on Arch, Debian and Ubuntu, Fedora, openSUSE, Gentoo, Alpine and Void. On SteamOS, Fedora Atomic and NixOS the system is read-only or declarative, so the script tells you what to install and stops.
