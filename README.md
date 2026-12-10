@@ -8,23 +8,50 @@
 ![Linux](https://img.shields.io/badge/platform-linux-blue?style=flat-square&logo=linux)
 ![Visitors](https://komarev.com/ghpvc/?username=hello2himel&repo=linux-audio-fix&color=blue&style=flat-square)
 
-This repository provides a script to help you fix issues with Realtek audio drivers in Linux. There are two methods to resolve the issue: an automated method and a manual method.
+AudioFix repairs silent, muted or cut-off sound on Realtek audio chips. It walks you through the fix in a small keyboard-driven menu (arrow keys and Enter). There are two ways to use it: the guided script, or the manual steps below.
 
-## 1. Automated Method
+## 1. Guided Script
 
-The automated method allows you to fix the issue by simply running a script. Follow these steps:
+```bash
+curl -fsSL https://raw.githubusercontent.com/hello2himel/linux-audio-fix/main/AudioFix.sh | bash
+```
 
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/hello2himel/linux-audio-fix/main/AudioFix.sh | bash
-   ```
+Or download it and run `./AudioFix.sh`. Nothing changes until you confirm on the review screen. The script:
 
-The script will automatically install the necessary tools, detect the Realtek chip, disable auto-mute, run `hda-verb` commands, and reboot your system.
+1. Checks your system and detects the Realtek chip (it installs `alsa-utils` / `alsa-tools` only if they are missing).
+2. Saves a backup of your sound settings.
+3. Unmutes the outputs and, unless you choose otherwise, turns off Auto-Mute.
+4. Sends the four Realtek start-up commands with `hda-verb`.
+5. Optionally keeps the fix after restart: a small systemd service re-sends the commands at every boot and after wake-up. This needs systemd.
+6. Checks the result and offers **Restart now / Restart later**. The fix is already active before you restart; restarting only confirms it survives boot.
+
+If the commands are rejected by the chip, the script says so, exits with code 6 and does not make anything permanent.
+
+### Useful options
+
+| Option | What it does |
+| --- | --- |
+| `--dry-run` | Show what would change, change nothing |
+| `--yes` | No menus: accept the terms and apply the recommended fix |
+| `--keep-automute` | Leave Auto-Mute as it is (useful on laptops) |
+| `--no-persist` | Apply for this session only |
+| `--restore` | Put back the newest saved sound settings |
+| `--uninstall` | Remove the permanent fix and put back saved settings |
+| `--list-chips` | Show detected chips and exit |
+
+Run `./AudioFix.sh --help` for the full list. With `curl | bash`, pass options as `... | bash -s -- --dry-run`.
+
+### Notes
+
+- A chip that is not on the tested list is stopped before anything is changed. `--chip ALCxxx --force` overrides this.
+- USB audio (for example ALC4080) and Intel SOF audio need different fixes, so the chip commands are skipped for them.
+- AudioFix is carefully tested but comes with no warranty. Use it at your own risk.
 
 ---
 
 ## 2. Manual Method
 
-If the automated method does not resolve your issue, you can follow the manual process below to fix your Realtek audio drivers.
+If the guided script does not resolve your issue, you can follow the manual process below to fix your Realtek audio drivers.
 
 ### Step-by-Step:
 
@@ -84,11 +111,8 @@ If the automated method does not resolve your issue, you can follow the manual p
    sudo hda-verb /dev/snd/hwC0D0 0x20 0x477 0x74
    ```
 
-8. **Reboot Your System:**
-   After executing the commands, reboot your system to apply the changes:
-   ```bash
-   sudo reboot
-   ```
+8. **Keep it after restart:**
+   The `hda-verb` commands are lost on restart. Re-run them at boot (for example with a systemd service), or use the guided script above, which sets that up for you.
 
 ---
 
@@ -138,19 +162,19 @@ If the automated method does not resolve your issue, you can follow the manual p
 
 ### 2. **What if `alsamixer` does not detect my sound card?**
    If `alsamixer` doesn't detect your sound card, ensure that `alsa-utils` is properly installed. You can try reinstalling it.
-### 3. **What if the automated script does not work?**
-   If the automated script does not fix the issue, try following the manual method. The manual method involves more direct control over your system's audio settings, including disabling auto-mute and running `hda-verb` commands.
+### 3. **What if the guided script does not work?**
+   If the guided script does not fix the issue, try following the manual method. The manual method involves more direct control over your system's audio settings, including disabling auto-mute and running `hda-verb` commands.
 
 ### 4. **Do I need to run `hda-verb` commands every time I reboot?**
-   No, after successfully running the `hda-verb` commands and rebooting your system, the changes should persist. You shouldn't need to run them again unless there's a system update or other issue that causes the settings to reset.
+   Yes, if you run them by hand: they are volatile and reset on restart. The guided script installs a small systemd service that re-sends them at every boot and after wake-up, so you do not have to.
 
 ### 5. **Can I use this fix on any Linux distribution?**
-   Yes, this fix should work on most Linux distributions that use the ALSA sound system, such as Ubuntu, Fedora, and Arch Linux. You may need to adjust some commands depending on your distro's package manager.
+   On most distributions that use ALSA (Ubuntu, Fedora, Arch and others). The script installs missing tools on Arch, Debian/Ubuntu, Fedora, openSUSE, Gentoo, Alpine and Void. On SteamOS, Fedora Atomic and NixOS it explains what to install first, because their system is read-only or declarative.
 
 ---
 
 ## Conclusion
 
-If the automated method doesn't work for you, follow the manual steps to resolve the issue. By disabling auto-mute and running `hda-verb` commands, you should be able to fix the Realtek audio driver issue on Linux.
+If the guided script doesn't work for you, follow the manual steps to resolve the issue. By disabling auto-mute and running `hda-verb` commands, you should be able to fix the Realtek audio driver issue on Linux.
 
 ---
