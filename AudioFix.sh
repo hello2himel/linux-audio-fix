@@ -1177,7 +1177,7 @@ bye() { # bye "message"  (clean exit, nothing changed)
 
 screen_welcome() {
   brand
-  para "Fixes silent, muted or cut-off sound on Realtek audio chips."
+  para "Fixes silent or muted sound on Realtek audio chips."
   note "Takes about a minute. Your sound settings are saved first."
   blank
   menu "Start AudioFix?" "Yes, start|Begin the guided fix" "No, exit|Close without changing anything"
